@@ -8,36 +8,32 @@
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <div class="canvas-grain" aria-hidden="true"></div>
-  <div class="wash wash-a" aria-hidden="true"></div>
-  <div class="wash wash-b" aria-hidden="true"></div>
-  <div class="wash wash-c" aria-hidden="true"></div>
+  <div class="halftone" aria-hidden="true"></div>
 
   <header class="site-header">
     <svg class="header-art" viewBox="0 0 680 150" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      <defs>
-        <linearGradient id="sun" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#e8b867" />
-          <stop offset="100%" stop-color="#c9825b" />
-        </linearGradient>
-        <linearGradient id="brush" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stop-color="#b9a4c6" stop-opacity="0" />
-          <stop offset="45%" stop-color="#b9a4c6" stop-opacity=".75" />
-          <stop offset="100%" stop-color="#d3a0a7" stop-opacity="0" />
-        </linearGradient>
-      </defs>
-      <g opacity=".9">
-        <circle cx="340" cy="47" r="27" fill="url(#sun)" />
-        <g stroke="#c9825b" stroke-width="2.4" stroke-linecap="round" opacity=".55">
-          <path d="M340 8V0M340 94v8M301 47h-9M388 47h9M312 19l-7-7M368 75l7 7M368 19l7-7M312 75l-7 7" />
-        </g>
-        <path d="M70 96c60-28 120-30 180-8 62 23 118 21 178-4 60-25 118-22 182 8" fill="none" stroke="url(#brush)" stroke-width="14" stroke-linecap="round" />
-        <path d="M110 118c55-18 105-18 160-2 58 17 110 14 165-4" fill="none" stroke="#d9b8a0" stroke-width="5" stroke-linecap="round" opacity=".55" />
-        <path d="M480 26c18-12 36-12 52 2M148 30c-16-10-32-8-44 4" fill="none" stroke="#a9bca4" stroke-width="4" stroke-linecap="round" opacity=".7" />
+      <g stroke="#26262b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+        <!-- 方形 -->
+        <rect x="86" y="50" width="52" height="52" fill="#ff6f6b" transform="rotate(-8 112 76)" />
+        <circle cx="112" cy="76" r="9" fill="#fffdf6" />
+        <!-- 圆形笑脸 -->
+        <circle cx="340" cy="60" r="40" fill="#ffd36e" />
+        <circle cx="326" cy="55" r="4" fill="#26262b" stroke="none" />
+        <circle cx="354" cy="55" r="4" fill="#26262b" stroke="none" />
+        <path d="M328 73h24" fill="none" />
+        <!-- 对话框 -->
+        <path d="M386 32h58v36h-34l-13 13v-13h-11z" fill="#fffdf6" />
+        <path d="M397 47h36M397 58h24" fill="none" stroke-width="2" />
+        <!-- 三角形 -->
+        <polygon points="566,112 596,54 626,112" fill="#5ec7c0" />
+        <!-- 一条手绘的线 -->
+        <path d="M142 104c62 12 112 14 172 7 62-7 126-10 240 3" fill="none" stroke-width="2.5" />
+        <!-- 零散短线 -->
+        <path d="M206 30l10-10M216 36l14-7M496 34l10-12M505 40l9-4" fill="none" stroke-width="2" />
       </g>
     </svg>
     <div class="header-copy">
-      <p class="eyebrow">A GAME OF MIND AND TIMING</p>
+      <p class="eyebrow">THINK · WRITE · LINK</p>
       <h1>思维链接</h1>
       <p class="subtitle">一段彼此靠近的思维旅程 · 支持 2–6 人</p>
     </div>
@@ -48,9 +44,9 @@
     <section class="panel rules-panel">
       <h2 class="panel-title">怎么玩</h2>
       <div class="rules-grid">
-        <div class="rule"><span class="rule-num">1</span><div><strong>各自写词</strong><p>每一轮，所有人同时写下一个词，并附上你的思路留言。</p></div></div>
-        <div class="rule"><span class="rule-num">2</span><div><strong>同时揭晓</strong><p>全部提交后，大家的词与思路会一起展开，像画布一样铺开。</p></div></div>
-        <div class="rule"><span class="rule-num">3</span><div><strong>直到重合</strong><p>词相同即达成「思维链接」；默认全员一致，也可开启两人配对。</p></div></div>
+        <div class="rule"><span class="rule-num"><i>1</i></span><div><strong>各自写词</strong><p>每一轮，所有人同时写下一个词，并附上你的思路留言。</p></div></div>
+        <div class="rule"><span class="rule-num"><i>2</i></span><div><strong>同时揭晓</strong><p>全部提交后，大家的词与思路会一起展开。</p></div></div>
+        <div class="rule"><span class="rule-num"><i>3</i></span><div><strong>直到重合</strong><p>词相同即达成「思维链接」；默认全员一致，也可开启两人配对。</p></div></div>
       </div>
     </section>
 
