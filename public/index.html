@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f6ecdd" />
+  <title>思维链接 · 联想游戏</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="canvas-grain" aria-hidden="true"></div>
+  <div class="wash wash-a" aria-hidden="true"></div>
+  <div class="wash wash-b" aria-hidden="true"></div>
+  <div class="wash wash-c" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <svg class="header-art" viewBox="0 0 680 150" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <defs>
+        <linearGradient id="sun" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#e8b867" />
+          <stop offset="100%" stop-color="#c9825b" />
+        </linearGradient>
+        <linearGradient id="brush" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#b9a4c6" stop-opacity="0" />
+          <stop offset="45%" stop-color="#b9a4c6" stop-opacity=".75" />
+          <stop offset="100%" stop-color="#d3a0a7" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <g opacity=".9">
+        <circle cx="340" cy="47" r="27" fill="url(#sun)" />
+        <g stroke="#c9825b" stroke-width="2.4" stroke-linecap="round" opacity=".55">
+          <path d="M340 8V0M340 94v8M301 47h-9M388 47h9M312 19l-7-7M368 75l7 7M368 19l7-7M312 75l-7 7" />
+        </g>
+        <path d="M70 96c60-28 120-30 180-8 62 23 118 21 178-4 60-25 118-22 182 8" fill="none" stroke="url(#brush)" stroke-width="14" stroke-linecap="round" />
+        <path d="M110 118c55-18 105-18 160-2 58 17 110 14 165-4" fill="none" stroke="#d9b8a0" stroke-width="5" stroke-linecap="round" opacity=".55" />
+        <path d="M480 26c18-12 36-12 52 2M148 30c-16-10-32-8-44 4" fill="none" stroke="#a9bca4" stroke-width="4" stroke-linecap="round" opacity=".7" />
+      </g>
+    </svg>
+    <div class="header-copy">
+      <p class="eyebrow">A GAME OF MIND AND TIMING</p>
+      <h1>思维链接</h1>
+      <p class="subtitle">一段彼此靠近的思维旅程 · 支持 2–6 人</p>
+    </div>
+  </header>
+
+  <!-- 大厅 -->
+  <main id="lobby" class="view lobby-view">
+    <section class="panel rules-panel">
+      <h2 class="panel-title">怎么玩</h2>
+      <div class="rules-grid">
+        <div class="rule"><span class="rule-num">1</span><div><strong>各自写词</strong><p>每一轮，所有人同时写下一个词，并附上你的思路留言。</p></div></div>
+        <div class="rule"><span class="rule-num">2</span><div><strong>同时揭晓</strong><p>全部提交后，大家的词与思路会一起展开，像画布一样铺开。</p></div></div>
+        <div class="rule"><span class="rule-num">3</span><div><strong>直到重合</strong><p>词相同即达成「思维链接」；默认全员一致，也可开启两人配对。</p></div></div>
+      </div>
+    </section>
+
+    <section class="lobby-grid">
+      <div class="panel form-panel">
+        <div class="name-field">
+          <label for="nameInput">你的名字</label>
+          <input id="nameInput" type="text" maxlength="20" placeholder="例如：Giraffe" autocomplete="nickname" />
+          <p class="hint">名字会显示在其他玩家的画布上</p>
+        </div>
+
+        <div class="lobby-cards">
+          <div class="mini-panel">
+            <div class="mini-head"><span class="mini-icon">✦</span><h3>开一间画室</h3></div>
+            <p class="mini-desc">邀请朋友进入你的房间，一起作画。</p>
+            <div class="field-row">
+              <label for="playerCount">人数</label>
+              <select id="playerCount">
+                <option value="2">2 人</option>
+                <option value="3">3 人</option>
+                <option value="4">4 人</option>
+                <option value="5">5 人</option>
+                <option value="6">6 人</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <label for="winMode">达成条件</label>
+              <select id="winMode">
+                <option value="all">全员写出同一个词</option>
+                <option value="pair">任意两人写出同词</option>
+              </select>
+            </div>
+            <button id="createBtn" class="btn btn-primary">创建房间</button>
+          </div>
+
+          <div class="mini-panel">
+            <div class="mini-head"><span class="mini-icon">❋</span><h3>走进一间画室</h3></div>
+            <p class="mini-desc">输入朋友分享的房间号，加入游戏。</p>
+            <div class="field-row">
+              <label for="joinCode">房间号</label>
+              <input id="joinCode" type="text" maxlength="6" placeholder="ABCDEF" autocomplete="off" spellcheck="false" />
+            </div>
+            <button id="joinBtn" class="btn btn-secondary">加入房间</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <p class="footer-note">无需注册 · 房间仅在当前对局中保留 · 刷新页面会自动回到房间</p>
+  </main>
+
+  <!-- 游戏房间 -->
+  <main id="room" class="view room-view hidden">
+    <div class="room-bar">
+      <button class="btn btn-ghost" data-action="leave">← 返回大厅</button>
+      <div class="room-identity">
+        <span class="room-label">房间号</span>
+        <strong id="roomCode">------</strong>
+        <button class="btn btn-tiny" data-action="copy">复制邀请链接</button>
+      </div>
+      <div class="room-badges">
+        <span id="countBadge" class="badge"></span>
+        <span id="modeBadge" class="badge badge-alt"></span>
+      </div>
+    </div>
+
+    <section class="panel players-panel">
+      <div class="section-label">画室中的人</div>
+      <div id="playersStrip" class="players-strip"></div>
+    </section>
+
+    <section id="stage" class="stage"></section>
+    <section id="history" class="history"></section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
