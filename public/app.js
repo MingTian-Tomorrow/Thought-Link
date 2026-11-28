@@ -106,7 +106,23 @@ function init() {
   $('nameInput').value = myName;
   const shared = new URLSearchParams(location.search).get('room');
   if (shared) $('joinCode').value = shared.toUpperCase();
+  syncWinOptions();
 }
+
+function syncWinOptions() {
+  const select = $('winCount');
+  const max = Number($('playerCount').value);
+  const previous = Number(select.dataset.max || max);
+  Array.from(select.options).forEach((opt) => {
+    const n = Number(opt.value);
+    opt.disabled = n > max;
+    opt.textContent = n === max ? `全员同词（${n} 人）` : `任意 ${n} 人同词即结束`;
+  });
+  if (Number(select.value) > max || Number(select.value) === previous) select.value = String(max);
+  select.dataset.max = String(max);
+}
+
+$('playerCount').addEventListener('change', syncWinOptions);
 
 $('createBtn').addEventListener('click', async () => {
   const name = $('nameInput').value.trim();
@@ -116,7 +132,7 @@ $('createBtn').addEventListener('click', async () => {
   const res = await ask('createRoom', {
     name,
     maxPlayers: Number($('playerCount').value),
-    winMode: $('winMode').value
+    winCount: Number($('winCount').value)
   });
   if (!res.ok) return toast(res.error, true);
   currentCode = res.code;
@@ -240,6 +256,16 @@ async function doSubmit() {
 
 /* ---------- 渲染 ---------- */
 
+function winCountOf(s) {
+  return Math.min(s.maxPlayers || s.players.length, Math.max(2, Number(s.winCount) || s.players.length));
+}
+
+function winLabel(s, short) {
+  const n = winCountOf(s);
+  if (n >= s.players.length) return short ? '全员同词' : `全员同词（${s.players.length} 人）`;
+  return short ? `${n} 人同词` : `${n} 人同词即链接`;
+}
+
 function stageKey(s) {
   const me = s.players.find((p) => p.id === socket.id);
   return [s.state, s.round, me ? me.submitted : false, s.players.length, s.match ? s.match.round : ''].join('|');
@@ -250,7 +276,7 @@ function render() {
   if (!s) return;
   $('roomCode').textContent = s.code;
   $('countBadge').textContent = `${s.players.length} / ${s.maxPlayers} 人`;
-  $('modeBadge').textContent = s.winMode === 'pair' ? '两人同词即链接' : '全员同词才链接';
+  $('modeBadge').textContent = winLabel(s);
   renderPlayers(s);
   const key = stageKey(s);
   if (key !== lastStageKey) {
@@ -357,7 +383,7 @@ function renderStage(s) {
     const stats = el('div', 'summary-stats');
     stats.appendChild(el('span', null, `共 ${s.entries.length} 轮`));
     stats.appendChild(el('span', null, `${s.players.length} 位玩家`));
-    stats.appendChild(el('span', null, s.winMode === 'pair' ? '两人同词即链接' : '全员同词才链接'));
+    stats.appendChild(el('span', null, winLabel(s)));
     card.appendChild(stats);
 
     const cta = el('div', 'cta-row');
@@ -391,7 +417,7 @@ function buildRoundBlock(s, entry, isLatest) {
   const block = el('div', 'round-block' + (isLatest ? ' latest' : ''));
   const head = el('div', 'round-head');
   head.appendChild(el('h3', null, `第 ${entry.round} 轮`));
-  head.appendChild(el('span', null, s.winMode === 'pair' ? '两两配对' : '全员同词'));
+  head.appendChild(el('span', null, winLabel(s, true)));
   if (isLatest) head.appendChild(el('span', 'latest-tag', '最新'));
   block.appendChild(head);
   const grid = el('div', 'round-grid');
@@ -530,7 +556,7 @@ function buildSummaryCanvas(s) {
   const latest = s.entries.length ? s.entries[s.entries.length - 1].round : -1;
   const word = s.match ? s.match.word : '';
   const matchRound = s.match ? s.match.round : s.round;
-  const modeLabel = s.winMode === 'pair' ? '两人同词即链接' : '全员同词才链接';
+  const modeLabel = winLabel(s, true);
 
   const measure = document.createElement('canvas').getContext('2d');
   const layouts = entries.map((entry) => {

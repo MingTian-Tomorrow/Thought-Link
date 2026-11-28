@@ -38,6 +38,11 @@ function clean(value, max) {
   return String(value == null ? '' : value).trim().slice(0, max);
 }
 
+function parseWinCount(value, maxPlayers) {
+  const n = parseInt(value, 10);
+  return Math.min(maxPlayers, Math.max(2, Number.isFinite(n) ? n : maxPlayers));
+}
+
 function norm(word) {
   return clean(word, 40).toLowerCase().replace(/\s+/g, '');
 }
@@ -52,7 +57,7 @@ function publicState(room) {
     state: room.state,
     round: room.round,
     maxPlayers: room.maxPlayers,
-    winMode: room.winMode,
+    winCount: room.winCount,
     hostId: room.hostId,
     players: room.players.map((p) => ({
       id: p.id,
@@ -135,25 +140,17 @@ function reveal(room) {
     groups.get(key).push(item);
   });
 
+  // 自定义达成人数：任意一组同词人数达到 winCount 即结束
   let matched = null;
-  if (room.winMode === 'all' && room.players.length >= 2 && groups.size === 1) {
-    const key = groups.keys().next().value;
+  const candidates = Array.from(groups.values()).filter((list) => list.length >= room.winCount);
+  if (candidates.length) {
+    candidates.sort((a, b) => b.length - a.length);
+    const list = candidates[0];
     matched = {
-      word: groups.get(key)[0].word,
+      word: list[0].word,
       round: room.round,
-      playerIds: groups.get(key).map((i) => i.playerId)
+      playerIds: list.map((i) => i.playerId)
     };
-  } else if (room.winMode === 'pair') {
-    for (const [key, list] of groups) {
-      if (list.length >= 2) {
-        matched = {
-          word: list[0].word,
-          round: room.round,
-          playerIds: list.map((i) => i.playerId)
-        };
-        break;
-      }
-    }
   }
 
   room.match = matched;
@@ -171,7 +168,7 @@ io.on('connection', (socket) => {
       if (!name) return ack && ack({ ok: false, error: '请先写下你的名字' });
       leaveCurrent(socket);
       const maxPlayers = Math.min(6, Math.max(2, parseInt(data.maxPlayers, 10) || 2));
-      const winMode = data && data.winMode === 'pair' ? 'pair' : 'all';
+      const winCount = parseWinCount(data && data.winCount, maxPlayers);
       const code = makeCode();
       const player = {
         id: socket.id,
@@ -186,7 +183,7 @@ io.on('connection', (socket) => {
         hostId: socket.id,
         players: [player],
         maxPlayers,
-        winMode,
+        winCount,
         state: 'waiting',
         round: 0,
         entries: [],
@@ -266,6 +263,7 @@ io.on('connection', (socket) => {
     if (room.state !== 'waiting') return ack && ack({ ok: false, error: '游戏已经开始' });
     if (room.players.length < 2) return ack && ack({ ok: false, error: '至少需要 2 位玩家' });
     if (room.players.some((p) => !p.connected)) return ack && ack({ ok: false, error: '请等待所有玩家连接' });
+    room.winCount = Math.min(room.winCount, room.players.length);
     room.state = 'submitting';
     room.round = 1;
     room.entries = [];
@@ -339,6 +337,7 @@ function removePlayerFromRoom(room, playerId) {
   room.players = room.players.filter((p) => p.id !== playerId);
   room.submissions.delete(playerId);
   if (wasHost && room.players.length) room.hostId = room.players[0].id;
+  if (room.players.length >= 2) room.winCount = Math.min(room.winCount, room.players.length);
   if (room.state === 'submitting' && room.players.length >= 2 && room.submissions.size === room.players.length) {
     reveal(room);
   }
