@@ -21,6 +21,7 @@ let toastTimer = null;
 let summaryKey = '';
 let summaryDismissed = false;
 let summaryCanvas = null;
+let inviteCode = '';
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -47,6 +48,8 @@ function toast(message, isError) {
 function showLobby() {
   $('room').classList.add('hidden');
   $('summary').classList.add('hidden');
+  $('inviteGate').classList.add('hidden');
+  inviteCode = '';
   $('lobby').classList.remove('hidden');
   $('stage').textContent = '';
   $('history').textContent = '';
@@ -60,6 +63,7 @@ function showLobby() {
 
 function showRoom() {
   $('lobby').classList.add('hidden');
+  $('inviteGate').classList.add('hidden');
   $('room').classList.remove('hidden');
 }
 
@@ -75,7 +79,13 @@ function clearRoom() {
 socket.on('connect', () => {
   if (currentCode && myToken) {
     ask('rejoinRoom', { code: currentCode, token: myToken }).then((res) => {
-      if (!res.ok) clearRoom();
+      if (!res.ok) {
+        clearRoom();
+        if (inviteCode) {
+          if (myName) tryInviteJoin(myName);
+          else showInviteGate();
+        }
+      }
     });
   }
 });
@@ -104,10 +114,68 @@ socket.on('roomState', (state) => {
 
 function init() {
   $('nameInput').value = myName;
-  const shared = new URLSearchParams(location.search).get('room');
-  if (shared) $('joinCode').value = shared.toUpperCase();
   syncWinOptions();
+  const shared = new URLSearchParams(location.search).get('room');
+  if (!shared) return;
+
+  inviteCode = shared.toUpperCase();
+  $('joinCode').value = inviteCode;
+  if (currentCode && currentCode !== inviteCode) clearRoom();
+
+  if (currentCode === inviteCode && myToken) {
+    toast('正在回到游戏室…');
+  } else if (myName) {
+    tryInviteJoin(myName);
+  } else {
+    showInviteGate();
+  }
 }
+
+function showInviteGate(error) {
+  $('lobby').classList.add('hidden');
+  $('room').classList.add('hidden');
+  $('summary').classList.add('hidden');
+  $('inviteGate').classList.remove('hidden');
+  $('inviteCode').textContent = inviteCode;
+  $('inviteName').value = myName;
+  const hint = $('inviteHint');
+  hint.textContent = error || '写下你的名字，直接进入游戏室。';
+  hint.classList.toggle('error', !!error);
+}
+
+async function tryInviteJoin(name) {
+  if (!inviteCode) return;
+  if (!socket.connected) {
+    socket.once('connect', () => tryInviteJoin(name));
+    return;
+  }
+  const res = await ask('joinRoom', { name, code: inviteCode });
+  if (!res.ok) {
+    showInviteGate(res.error);
+    return;
+  }
+  $('inviteGate').classList.add('hidden');
+  toast('已进入游戏室');
+}
+
+$('inviteJoinBtn').addEventListener('click', () => {
+  const name = $('inviteName').value.trim();
+  if (!name) return toast('请先写下你的名字', true);
+  myName = name;
+  store.set('tl_name', name);
+  tryInviteJoin(name);
+});
+
+$('inviteLobbyBtn').addEventListener('click', () => {
+  inviteCode = '';
+  $('inviteGate').classList.add('hidden');
+  $('lobby').classList.remove('hidden');
+  $('joinCode').value = new URLSearchParams(location.search).get('room')?.toUpperCase() || '';
+});
+
+$('inviteName').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') $('inviteJoinBtn').click();
+});
 
 function syncWinOptions() {
   const select = $('winCount');
@@ -125,6 +193,7 @@ function syncWinOptions() {
 $('playerCount').addEventListener('change', syncWinOptions);
 
 $('createBtn').addEventListener('click', async () => {
+  inviteCode = '';
   const name = $('nameInput').value.trim();
   if (!name) return toast('请先写下你的名字', true);
   myName = name;
@@ -140,10 +209,11 @@ $('createBtn').addEventListener('click', async () => {
   draftWord = '';
   draftNote = '';
   lastRound = 0;
-  toast('画室已备好，把邀请链接发给朋友吧');
+  toast('游戏室已备好，把邀请链接发给朋友吧');
 });
 
 $('joinBtn').addEventListener('click', async () => {
+  inviteCode = '';
   const name = $('nameInput').value.trim();
   if (!name) return toast('请先写下你的名字', true);
   const code = $('joinCode').value.trim().toUpperCase();
@@ -157,7 +227,7 @@ $('joinBtn').addEventListener('click', async () => {
   draftWord = '';
   draftNote = '';
   lastRound = 0;
-  toast('已加入画室');
+  toast('已加入游戏室');
 });
 
 /* ---------- 交互 ---------- */
@@ -211,7 +281,7 @@ document.querySelector('.room-view').addEventListener('click', async (e) => {
     clearRoom();
     history.replaceState(null, '', location.pathname);
     showLobby();
-    toast('已离开画室');
+    toast('已离开游戏室');
   }
   if (action === 'openSummary') {
     summaryDismissed = false;
@@ -239,7 +309,7 @@ $('summary').addEventListener('click', async (e) => {
     clearRoom();
     history.replaceState(null, '', location.pathname);
     showLobby();
-    toast('已离开画室');
+    toast('已离开游戏室');
   }
 });
 
@@ -328,7 +398,7 @@ function renderStage(s) {
 
   if (s.state === 'waiting') {
     card.appendChild(el('div', 'round-kicker', 'WAITING ROOM'));
-    card.appendChild(el('h2', 'stage-title', '画室已备好画布'));
+    card.appendChild(el('h2', 'stage-title', '游戏室已备好画布'));
     card.appendChild(el('p', 'stage-desc', isHost ? '把邀请链接发给朋友，人到齐后由你开始。' : '等待房主开始游戏…'));
     const cta = el('div', 'cta-row');
     if (isHost) {

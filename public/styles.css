@@ -137,6 +137,16 @@ input[type="text"], textarea, select {
 }
 input:focus, textarea:focus, select:focus { box-shadow: var(--shadow-sm); }
 .hint { margin: 6px 0 0; font-size: 11px; color: #77747b; font-weight: 600; }
+.hint.error { color: #c33b36; }
+
+/* 邀请链接直达入口 */
+.invite-gate { max-width: 560px; padding-top: 46px; }
+.invite-panel { text-align: center; padding: 32px 34px 30px; }
+.invite-panel .name-field { max-width: 380px; margin: 18px auto 20px; text-align: left; }
+.invite-panel .name-field label { text-align: center; }
+.invite-room { font-size: 13px; font-weight: 700; color: #5c5a61; margin: 0; }
+.invite-room strong { font-size: 22px; font-weight: 800; letter-spacing: 0.2em; color: var(--ink); }
+.invite-panel .btn-ghost { margin-top: 10px; background: var(--paper); }
 
 .lobby-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .mini-panel {
