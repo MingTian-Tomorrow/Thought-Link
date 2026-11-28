@@ -387,7 +387,8 @@ input:focus, textarea:focus, select:focus { box-shadow: var(--shadow-sm); }
   from { box-shadow: 0 0 0 3px var(--yellow), var(--shadow-sm); }
   to { box-shadow: 0 0 0 9px rgba(255, 211, 110, 0.3), var(--shadow-sm); }
 }
-.round-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+/* 每一轮固定左右两栏：一边一个玩家 */
+.round-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .word-card {
   position: relative;
   background: #fff;
@@ -415,6 +416,59 @@ input:focus, textarea:focus, select:focus { box-shadow: var(--shadow-sm); }
   padding: 1px 6px;
   transform: rotate(5deg);
 }
+
+/* 结算分享页：全屏独立展示 */
+.summary-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px 22px;
+  background: rgba(247, 243, 233, 0.97);
+  overflow: hidden;
+}
+.summary-toolbar {
+  flex: 0 0 auto;
+  width: min(960px, 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: var(--drawn-sm);
+  box-shadow: var(--shadow-sm);
+  padding: 10px 16px;
+}
+.summary-toolbar-copy { display: flex; flex-direction: column; line-height: 1.35; }
+.summary-toolbar-copy strong { font-size: 16px; font-weight: 800; letter-spacing: 0.04em; }
+.summary-toolbar-copy span { font-size: 11px; font-weight: 700; color: #77747b; }
+.summary-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.summary-actions .btn { margin-top: 0; }
+.summary-actions .btn-primary { width: auto; background: var(--yellow); }
+.summary-scroll {
+  flex: 1 1 auto;
+  width: 100%;
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 8px;
+}
+.summary-poster { width: min(900px, 100%); }
+.summary-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: var(--shadow);
+}
+.summary-footer-actions { flex: 0 0 auto; display: flex; gap: 10px; }
+.summary-footer-actions .btn { margin-top: 0; }
 
 /* 提示 */
 .toast {
@@ -444,9 +498,13 @@ input:focus, textarea:focus, select:focus { box-shadow: var(--shadow-sm); }
   .stage-card { padding: 24px 18px; }
   .room-bar { justify-content: center; }
   .header-art { margin-bottom: -14px; }
-  .round-grid { grid-template-columns: 1fr 1fr; }
+  .round-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .word-card { padding: 10px 11px; }
+  .word-card .the-word { font-size: 19px; }
+  .word-card .the-note { font-size: 10px; }
 }
 @media (max-width: 420px) {
-  .round-grid { grid-template-columns: 1fr; }
   .player-chip { min-width: 120px; }
+  .word-card { padding: 8px 9px; min-height: 86px; }
+  .word-card .the-word { font-size: 17px; }
 }

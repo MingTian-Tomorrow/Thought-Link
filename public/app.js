@@ -18,6 +18,9 @@ let draftNote = '';
 let lastStageKey = '';
 let lastRound = 0;
 let toastTimer = null;
+let summaryKey = '';
+let summaryDismissed = false;
+let summaryCanvas = null;
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -43,11 +46,16 @@ function toast(message, isError) {
 
 function showLobby() {
   $('room').classList.add('hidden');
+  $('summary').classList.add('hidden');
   $('lobby').classList.remove('hidden');
   $('stage').textContent = '';
   $('history').textContent = '';
+  $('summaryPoster').textContent = '';
   roomState = null;
   lastStageKey = '';
+  summaryKey = '';
+  summaryDismissed = false;
+  summaryCanvas = null;
 }
 
 function showRoom() {
@@ -189,6 +197,34 @@ document.querySelector('.room-view').addEventListener('click', async (e) => {
     showLobby();
     toast('已离开画室');
   }
+  if (action === 'openSummary') {
+    summaryDismissed = false;
+    syncSummary(roomState, true);
+  }
+});
+
+$('summary').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  const action = btn.dataset.action;
+  if (action === 'download') return downloadSummary();
+  if (action === 'closeSummary') {
+    summaryDismissed = true;
+    $('summary').classList.add('hidden');
+    return;
+  }
+  if (action === 'reset') {
+    const res = await ask('resetGame', {});
+    if (!res.ok) toast(res.error, true);
+    return;
+  }
+  if (action === 'leave') {
+    await ask('leaveRoom', {});
+    clearRoom();
+    history.replaceState(null, '', location.pathname);
+    showLobby();
+    toast('已离开画室');
+  }
 });
 
 async function doSubmit() {
@@ -223,6 +259,7 @@ function render() {
   }
   updateProgress(s);
   renderHistory(s);
+  syncSummary(s);
 }
 
 function renderPlayers(s) {
@@ -323,17 +360,12 @@ function renderStage(s) {
     stats.appendChild(el('span', null, s.winMode === 'pair' ? '两人同词即链接' : '全员同词才链接'));
     card.appendChild(stats);
 
-    card.appendChild(el('h3', 'summary-title', '全部词语回顾'));
-    const wrap = el('div', 'summary-rounds');
-    const latest = s.entries.length ? s.entries[s.entries.length - 1].round : -1;
-    s.entries.slice().reverse().forEach((entry) => {
-      wrap.appendChild(buildRoundBlock(s, entry, entry.round === latest));
-    });
-    card.appendChild(wrap);
-
     const cta = el('div', 'cta-row');
+    const show = el('button', 'btn btn-primary', '查看分享页 / 下载图片');
+    show.dataset.action = 'openSummary';
+    cta.appendChild(show);
     if (isHost) {
-      const again = el('button', 'btn btn-primary', '再来一局');
+      const again = el('button', 'btn btn-ghost', '再来一局');
       again.dataset.action = 'reset';
       cta.appendChild(again);
     }
@@ -390,6 +422,349 @@ function renderHistory(s) {
   s.entries.slice().reverse().forEach((entry) => {
     box.appendChild(buildRoundBlock(s, entry, entry.round === latest));
   });
+}
+
+/* ---------- 结算分享页 ---------- */
+
+const SUMMARY_FONT = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Hiragino Sans GB", system-ui, sans-serif';
+
+function syncSummary(s, forceShow) {
+  if (!s || s.state !== 'finished') {
+    $('summary').classList.add('hidden');
+    return;
+  }
+  const key = [s.code, s.match ? s.match.round : '', s.match ? s.match.word : '', s.entries.length].join('|');
+  if (key !== summaryKey || !summaryCanvas) {
+    summaryKey = key;
+    summaryDismissed = false;
+    summaryCanvas = buildSummaryCanvas(s);
+    const box = $('summaryPoster');
+    box.textContent = '';
+    box.appendChild(summaryCanvas);
+  }
+  if (forceShow || !summaryDismissed) {
+    $('summary').classList.remove('hidden');
+    const hostBtn = $('summary').querySelector('.host-only');
+    if (hostBtn) hostBtn.classList.toggle('hidden', s.hostId !== socket.id);
+  }
+}
+
+function downloadSummary() {
+  if (!summaryCanvas) return toast('分享图还没有准备好', true);
+  summaryCanvas.toBlob((blob) => {
+    if (!blob) return toast('生成图片失败，请重试', true);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const word = roomState && roomState.match ? roomState.match.word : '思维链接';
+    const safe = String(word).replace(/[\\/:*?"<>|]/g, '').slice(0, 20) || '思维链接';
+    a.href = url;
+    a.download = `思维链接-${safe}-${new Date().toISOString().slice(0, 10)}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('分享图已下载，发给朋友看看吧');
+  }, 'image/png');
+}
+
+function summaryFont(size, weight) {
+  return `${weight || 700} ${size}px ${SUMMARY_FONT}`;
+}
+
+function wrapLines(ctx, text, maxWidth) {
+  const lines = [];
+  let line = '';
+  for (const ch of Array.from(String(text == null ? '' : text))) {
+    if (ch === '\n') {
+      lines.push(line);
+      line = '';
+      continue;
+    }
+    if (ctx.measureText(line + ch).width > maxWidth && line) {
+      lines.push(line);
+      line = ch;
+    } else {
+      line += ch;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : [''];
+}
+
+function roundedPath(ctx, x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+function drawChip(ctx, text, x, y, height, bg) {
+  ctx.font = summaryFont(15, 800);
+  const w = Math.ceil(ctx.measureText(text).width) + 28;
+  ctx.fillStyle = bg;
+  roundedPath(ctx, x, y, w, height, 13);
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#26262b';
+  ctx.stroke();
+  ctx.fillStyle = '#26262b';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + w / 2, y + height / 2 + 1);
+  ctx.textBaseline = 'alphabetic';
+  return w;
+}
+
+function buildSummaryCanvas(s) {
+  const W = 1000;
+  const PAD = 48;
+  const entries = s.entries.slice().reverse();
+  const latest = s.entries.length ? s.entries[s.entries.length - 1].round : -1;
+  const word = s.match ? s.match.word : '';
+  const matchRound = s.match ? s.match.round : s.round;
+  const modeLabel = s.winMode === 'pair' ? '两人同词即链接' : '全员同词才链接';
+
+  const measure = document.createElement('canvas').getContext('2d');
+  const layouts = entries.map((entry) => {
+    const rows = [];
+    for (let i = 0; i < entry.items.length; i += 2) {
+      const pair = entry.items.slice(i, i + 2);
+      measure.font = summaryFont(30, 800);
+      const words = pair.map((item) => wrapLines(measure, item.word || '—', 370));
+      measure.font = summaryFont(16, 600);
+      const notes = pair.map((item) => wrapLines(measure, item.note ? `“${item.note}”` : '（没有留下思路）', 370));
+      const height = Math.max(104, ...pair.map((_, k) => 94 + (words[k].length - 1) * 38 + notes[k].length * 24));
+      rows.push({ pair, words, notes, height });
+    }
+    const height = 60 + rows.reduce((sum, row, i) => sum + row.height + (i ? 12 : 0), 0) + 18;
+    return { entry, rows, height };
+  });
+
+  const roundsHeight = layouts.reduce((sum, l) => sum + l.height + 18, 0);
+  const bannerY = 150;
+  const statsY = bannerY + 196 + 26;
+  const sectionY = statsY + 36 + 34;
+  const roundsY = sectionY + 34;
+  const footerY = roundsY + roundsHeight + 18;
+  const H = footerY + 58;
+
+  const scale = Math.max(1, Math.min(2, 16000 / H));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(W * scale);
+  canvas.height = Math.round(H * scale);
+  canvas.className = 'summary-canvas';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#fffdf6';
+  ctx.fillRect(0, 0, W, H);
+
+  // 漫画网点纸
+  ctx.fillStyle = 'rgba(38,38,43,0.09)';
+  for (let y = 24; y < H; y += 24) {
+    for (let x = 24; x < W; x += 24) {
+      ctx.beginPath();
+      ctx.arc(x, y, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.strokeStyle = '#26262b';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(6, 6, W - 12, H - 12);
+
+  // 页头：基本形状
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#26262b';
+  ctx.fillStyle = '#ff6f6b';
+  ctx.beginPath();
+  ctx.arc(78, 78, 20, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.save();
+  ctx.translate(126, 78);
+  ctx.rotate(-0.12);
+  ctx.fillStyle = '#5ec7c0';
+  ctx.fillRect(-17, -17, 34, 34);
+  ctx.strokeRect(-17, -17, 34, 34);
+  ctx.restore();
+  ctx.fillStyle = '#b39ddb';
+  ctx.beginPath();
+  ctx.moveTo(898, 100);
+  ctx.lineTo(924, 54);
+  ctx.lineTo(950, 100);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#26262b';
+  ctx.font = summaryFont(48, 800);
+  ctx.fillText('思维链接', W / 2, 100);
+  ctx.font = summaryFont(15, 800);
+  ctx.fillStyle = '#66636a';
+  ctx.fillText('THINK · WRITE · LINK  /  分享这一刻', W / 2, 128);
+
+  // 达成横幅
+  ctx.save();
+  roundedPath(ctx, PAD, bannerY, W - PAD * 2, 196, 22);
+  ctx.clip();
+  ctx.fillStyle = '#ffd36e';
+  ctx.fillRect(PAD, bannerY, W - PAD * 2, 196);
+  ctx.strokeStyle = 'rgba(38,38,43,0.18)';
+  ctx.lineWidth = 3;
+  const cx = W / 2;
+  const cy = bannerY + 98;
+  for (let i = 0; i < 24; i += 1) {
+    const a = (Math.PI * 2 * i) / 24;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 30, cy + Math.sin(a) * 30);
+    ctx.lineTo(cx + Math.cos(a) * 700, cy + Math.sin(a) * 700);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.strokeStyle = '#26262b';
+  ctx.lineWidth = 3;
+  roundedPath(ctx, PAD, bannerY, W - PAD * 2, 196, 22);
+  ctx.stroke();
+
+  ctx.fillStyle = '#fffdf6';
+  roundedPath(ctx, cx - 82, bannerY + 20, 164, 30, 4);
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#26262b';
+  ctx.font = summaryFont(15, 800);
+  ctx.fillText('思维链接达成', cx, bannerY + 41);
+  const wordSize = Math.max(22, Math.min(84, 640 / Math.max(1, Array.from(word).length)));
+  ctx.font = summaryFont(wordSize, 800);
+  ctx.fillText(word || '—', cx, bannerY + 143);
+  ctx.font = summaryFont(17, 700);
+  ctx.fillText(`第 ${matchRound} 轮 · ${s.players.length} 位玩家 · ${modeLabel}`, cx, bannerY + 177);
+
+  // 统计贴纸
+  let chipX = cx - 220;
+  chipX += drawChip(ctx, `共 ${s.entries.length} 轮`, chipX, statsY, 36, '#daf2ef') + 10;
+  chipX += drawChip(ctx, `${s.players.length} 位玩家`, chipX, statsY, 36, '#ffe1de') + 10;
+  drawChip(ctx, `房间 ${s.code}`, chipX, statsY, 36, '#ffffff');
+
+  // 回顾标题
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#26262b';
+  ctx.font = summaryFont(25, 800);
+  ctx.fillText('全部词语回顾', PAD, sectionY + 25);
+  ctx.textAlign = 'right';
+  ctx.font = summaryFont(14, 700);
+  ctx.fillStyle = '#77747b';
+  ctx.fillText('最新一轮在最上方', W - PAD, sectionY + 24);
+
+  // 每一轮：左右两栏
+  let y = roundsY;
+  layouts.forEach((layout) => {
+    const bx = PAD;
+    const bw = W - PAD * 2;
+    if (layout.entry.round === latest) {
+      ctx.strokeStyle = '#ffd36e';
+      ctx.lineWidth = 8;
+      roundedPath(ctx, bx - 3, y - 3, bw + 6, layout.height + 6, 20);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#fffdf6';
+    roundedPath(ctx, bx, y, bw, layout.height, 17);
+    ctx.fill();
+    ctx.strokeStyle = '#26262b';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#26262b';
+    ctx.font = summaryFont(24, 800);
+    ctx.fillText(`第 ${layout.entry.round} 轮`, bx + 20, y + 34);
+    ctx.font = summaryFont(14, 700);
+    ctx.fillStyle = '#77747b';
+    ctx.fillText(modeLabel, bx + 118, y + 33);
+    if (layout.entry.round === latest) {
+      ctx.fillStyle = '#ffd36e';
+      roundedPath(ctx, bx + bw - 76, y + 13, 56, 26, 3);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#26262b';
+      ctx.stroke();
+      ctx.fillStyle = '#26262b';
+      ctx.font = summaryFont(14, 800);
+      ctx.fillText('最新', bx + bw - 64, y + 31);
+    }
+
+    let ry = y + 60;
+    const gap = 12;
+    const cw = (bw - 36 - gap) / 2;
+    layout.rows.forEach((row, ri) => {
+      row.pair.forEach((item, ci) => {
+        const cardX = bx + 18 + ci * (cw + gap);
+        ctx.fillStyle = '#ffffff';
+        roundedPath(ctx, cardX, ry, cw, row.height, 12);
+        ctx.fill();
+        ctx.strokeStyle = '#26262b';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = item.color || '#b39ddb';
+        ctx.save();
+        roundedPath(ctx, cardX, ry, cw, row.height, 12);
+        ctx.clip();
+        ctx.fillRect(cardX, ry, 7, row.height);
+        ctx.restore();
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#66636a';
+        ctx.font = summaryFont(15, 800);
+        ctx.fillText(item.name, cardX + 18, ry + 26);
+        ctx.fillStyle = '#26262b';
+        ctx.font = summaryFont(30, 800);
+        row.words[ci].forEach((line, li) => ctx.fillText(line, cardX + 18, ry + 64 + li * 38));
+        const noteY = ry + 64 + (row.words[ci].length - 1) * 38 + 28;
+        ctx.fillStyle = '#5c5a61';
+        ctx.font = summaryFont(16, 600);
+        row.notes[ci].forEach((line, li) => ctx.fillText(line, cardX + 18, noteY + li * 24));
+
+        const linked = !!(s.match && s.match.round === layout.entry.round && s.match.playerIds.includes(item.playerId));
+        if (linked) {
+          ctx.fillStyle = '#ffd36e';
+          roundedPath(ctx, cardX + cw - 92, ry + 10, 80, 24, 2);
+          ctx.fill();
+          ctx.strokeStyle = '#26262b';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = '#26262b';
+          ctx.font = summaryFont(12, 800);
+          ctx.fillText('思维链接', cardX + cw - 83, ry + 27);
+        }
+      });
+      ry += row.height + (ri < layout.rows.length - 1 ? 12 : 0);
+    });
+    y += layout.height + 18;
+  });
+
+  // 页脚
+  ctx.strokeStyle = '#26262b';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(PAD, footerY);
+  ctx.lineTo(W - PAD, footerY);
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#26262b';
+  ctx.font = summaryFont(16, 800);
+  ctx.fillText('思维链接 · 思维相同的一瞬间', cx, footerY + 28);
+  ctx.fillStyle = '#77747b';
+  ctx.font = summaryFont(13, 700);
+  ctx.fillText(new Date().toLocaleDateString('zh-CN') + ' · ' + location.host, cx, footerY + 48);
+  return canvas;
 }
 
 init();

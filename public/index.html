@@ -122,6 +122,27 @@
     <section id="history" class="history"></section>
   </main>
 
+  <!-- 结算分享页 -->
+  <section id="summary" class="summary-overlay hidden">
+    <div class="summary-toolbar">
+      <div class="summary-toolbar-copy">
+        <strong>这一局，我们想到了一起</strong>
+        <span>截图或下载图片，把这一刻分享出去</span>
+      </div>
+      <div class="summary-actions">
+        <button class="btn btn-primary" data-action="download">↓ 下载分享图</button>
+        <button class="btn btn-ghost" data-action="closeSummary">返回房间</button>
+      </div>
+    </div>
+    <div class="summary-scroll">
+      <div id="summaryPoster" class="summary-poster"></div>
+    </div>
+    <div class="summary-footer-actions">
+      <button class="btn btn-ghost host-only" data-action="reset">再来一局</button>
+      <button class="btn btn-ghost" data-action="leave">返回大厅</button>
+    </div>
+  </section>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="/socket.io/socket.io.js"></script>
