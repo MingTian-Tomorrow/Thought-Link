@@ -45,20 +45,14 @@ npm start
    - **Start Command**：`npm start`
    - **Plan**：Free
    - `PORT` 由 Render 自动注入，无需设置。
-   - 可选环境变量 `CF_ANALYTICS_TOKEN`：用于浏览量统计，见下节。
 4. 点击 **Create Web Service**，部署完成后会得到形如 `https://thought-link.onrender.com` 的网址。
 5. 把网址（或带房间号的邀请链接）发给朋友即可一起玩。
 
 ### 浏览量统计（免费）
 
-使用 Cloudflare Web Analytics：免费、不需要数据库、不使用 cookies，面板里可查看浏览量、访客数和来源。
+已接入 Cloudflare Web Analytics：免费、不需要数据库、不使用 cookies。`public/index.html` 中已嵌入统计脚本，部署后即可在 Cloudflare 面板查看浏览量、访客数和来源。
 
-1. 免费注册 [Cloudflare](https://dash.cloudflare.com/sign-up)，进入 **Web Analytics → Add a site**，填入你的 Render 网址（例如 `thought-link.onrender.com`）；即使域名不在 Cloudflare 也可以，按提示选择通过脚本嵌入的方式。
-2. 复制生成的 token（形如 `0123456789abcdef...`）。
-3. 在 Render 服务的 **Environment** 中添加环境变量：
-   - Key：`CF_ANALYTICS_TOKEN`
-   - Value：刚才复制的 token
-4. Render 重新部署后，页面会自动加载统计脚本；打开 Cloudflare 面板即可看到浏览量。本地开发未设置该变量时不会统计，也不会报错。
+如需换成自己账号的统计站点，在 Cloudflare 免费注册 → **Web Analytics → Add a site** → 复制生成的脚本，替换 `index.html` 里的整段统计代码（含 token）即可；无需配置环境变量。
 
 ### 关于数据库
 
@@ -75,7 +69,7 @@ npm start
 ## 项目结构
 
 ```
-server.js          # 房间、回合、匹配判定、断线重连、统计脚本注入
+server.js          # 房间、回合、匹配判定、断线重连
 public/index.html  # 大厅与房间页面
 public/styles.css  # 扁平漫画插画风格样式
 public/app.js      # 客户端交互与渲染
