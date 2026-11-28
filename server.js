@@ -157,7 +157,9 @@ function reveal(room) {
   }
 
   room.match = matched;
-  room.state = matched ? 'finished' : 'reveal';
+  // 全部提交后立即揭晓，并直接进入下一轮；不再需要房主手动点击
+  room.state = matched ? 'finished' : 'submitting';
+  if (!matched) room.round += 1;
   room.submissions.clear();
   broadcast(room.code);
 }
@@ -286,19 +288,6 @@ io.on('connection', (socket) => {
     broadcast(room.code);
     ack && ack({ ok: true });
     if (room.submissions.size === room.players.length) reveal(room);
-  });
-
-  socket.on('nextRound', (data, ack) => {
-    const ctx = getContext(socket);
-    if (!ctx) return ack && ack({ ok: false, error: '你不在房间中' });
-    const { room, player } = ctx;
-    if (room.hostId !== player.id) return ack && ack({ ok: false, error: '只有房主可以进入下一轮' });
-    if (room.state !== 'reveal') return ack && ack({ ok: false, error: '请先揭晓本轮' });
-    room.round += 1;
-    room.state = 'submitting';
-    room.submissions.clear();
-    broadcast(room.code);
-    ack && ack({ ok: true });
   });
 
   socket.on('resetGame', (data, ack) => {

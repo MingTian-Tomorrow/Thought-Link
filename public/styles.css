@@ -345,6 +345,20 @@ input:focus, textarea:focus, select:focus { box-shadow: var(--shadow-sm); }
 }
 .match-text { font-size: 13px; font-weight: 700; color: var(--ink); }
 
+/* 总结页 */
+.summary-stats { display: flex; justify-content: center; gap: 9px; flex-wrap: wrap; margin: 4px 0 24px; }
+.summary-stats span {
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--teal-soft);
+  border: 2px solid var(--ink);
+  border-radius: 14px 10px 15px 11px / 11px 15px 10px 14px;
+  box-shadow: 2px 2px 0 var(--ink);
+  padding: 3px 12px;
+}
+.summary-title { font-size: 18px; font-weight: 800; letter-spacing: 0.08em; margin: 0 0 16px; }
+.summary-rounds { display: flex; flex-direction: column; gap: 16px; text-align: left; margin-bottom: 24px; }
+
 /* 历史：扁平卡片 */
 .history { display: flex; flex-direction: column; gap: 20px; }
 .round-block {
@@ -357,6 +371,22 @@ input:focus, textarea:focus, select:focus { box-shadow: var(--shadow-sm); }
 .round-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
 .round-head h3 { font-size: 16px; font-weight: 800; margin: 0; letter-spacing: 0.06em; }
 .round-head span { font-size: 11px; font-weight: 700; color: #77747b; }
+.latest-tag {
+  font-size: 10px;
+  font-weight: 800;
+  background: var(--yellow);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  padding: 1px 7px;
+  transform: rotate(-3deg);
+}
+/* 最新一轮：漫画式光晕 */
+.round-block.latest { animation: latestGlow 1.5s ease-in-out infinite alternate; }
+@keyframes latestGlow {
+  from { box-shadow: 0 0 0 3px var(--yellow), var(--shadow-sm); }
+  to { box-shadow: 0 0 0 9px rgba(255, 211, 110, 0.3), var(--shadow-sm); }
+}
 .round-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .word-card {
   position: relative;

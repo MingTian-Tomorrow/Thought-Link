@@ -162,11 +162,6 @@ document.querySelector('.room-view').addEventListener('click', async (e) => {
     if (!res.ok) toast(res.error, true);
     return;
   }
-  if (action === 'next') {
-    const res = await ask('nextRound', {});
-    if (!res.ok) toast(res.error, true);
-    return;
-  }
   if (action === 'reset') {
     const res = await ask('resetGame', {});
     if (!res.ok) toast(res.error, true);
@@ -315,25 +310,27 @@ function renderStage(s) {
     const dots = el('div', 'progress-dots');
     for (let i = 0; i < s.players.length; i += 1) dots.appendChild(el('i'));
     card.appendChild(dots);
-  } else if (s.state === 'reveal') {
-    card.appendChild(el('div', 'round-kicker', `ROUND ${String(s.round).padStart(2, '0')} · REVEALED`));
-    card.appendChild(el('h2', 'stage-title', '画布已展开'));
-    card.appendChild(el('p', 'stage-desc', '看看大家的词与思路，完整记录就在下方。'));
-    const cta = el('div', 'cta-row');
-    if (isHost) {
-      const next = el('button', 'btn btn-primary', '进入下一轮');
-      next.dataset.action = 'next';
-      cta.appendChild(next);
-    } else {
-      card.appendChild(el('p', 'stage-desc', '等待房主开启下一轮…'));
-    }
-    card.appendChild(cta);
   } else if (s.state === 'finished') {
     const banner = el('div', 'match-banner');
     banner.appendChild(el('span', 'match-ribbon', '思维链接达成'));
     banner.appendChild(el('div', 'match-word', s.match ? s.match.word : ''));
     banner.appendChild(el('p', 'match-text', `在第 ${s.match ? s.match.round : s.round} 轮，你们写下了同一个词。`));
     card.appendChild(banner);
+
+    const stats = el('div', 'summary-stats');
+    stats.appendChild(el('span', null, `共 ${s.entries.length} 轮`));
+    stats.appendChild(el('span', null, `${s.players.length} 位玩家`));
+    stats.appendChild(el('span', null, s.winMode === 'pair' ? '两人同词即链接' : '全员同词才链接'));
+    card.appendChild(stats);
+
+    card.appendChild(el('h3', 'summary-title', '全部词语回顾'));
+    const wrap = el('div', 'summary-rounds');
+    const latest = s.entries.length ? s.entries[s.entries.length - 1].round : -1;
+    s.entries.slice().reverse().forEach((entry) => {
+      wrap.appendChild(buildRoundBlock(s, entry, entry.round === latest));
+    });
+    card.appendChild(wrap);
+
     const cta = el('div', 'cta-row');
     if (isHost) {
       const again = el('button', 'btn btn-primary', '再来一局');
@@ -358,28 +355,40 @@ function updateProgress(s) {
   if (counter) counter.textContent = `已封存 ${s.submittedCount} / ${s.players.length}`;
 }
 
+function buildRoundBlock(s, entry, isLatest) {
+  const block = el('div', 'round-block' + (isLatest ? ' latest' : ''));
+  const head = el('div', 'round-head');
+  head.appendChild(el('h3', null, `第 ${entry.round} 轮`));
+  head.appendChild(el('span', null, s.winMode === 'pair' ? '两两配对' : '全员同词'));
+  if (isLatest) head.appendChild(el('span', 'latest-tag', '最新'));
+  block.appendChild(head);
+  const grid = el('div', 'round-grid');
+  entry.items.forEach((item) => {
+    const linked = !!(s.match && s.match.round === entry.round && s.match.playerIds.includes(item.playerId));
+    const card = el('div', 'word-card' + (linked ? ' linked' : ''));
+    card.style.setProperty('--pc', item.color);
+    card.appendChild(el('div', 'who', item.name));
+    card.appendChild(el('div', 'the-word', item.word));
+    card.appendChild(el('div', 'the-note', item.note ? `“${item.note}”` : '（没有留下思路）'));
+    if (linked) card.appendChild(el('span', 'link-stamp', '思维链接'));
+    grid.appendChild(card);
+  });
+  block.appendChild(grid);
+  return block;
+}
+
 function renderHistory(s) {
   const box = $('history');
   box.textContent = '';
-  s.entries.forEach((entry) => {
-    const block = el('div', 'round-block');
-    const head = el('div', 'round-head');
-    head.appendChild(el('h3', null, `第 ${entry.round} 轮`));
-    head.appendChild(el('span', null, s.winMode === 'pair' ? '两两配对' : '全员同词'));
-    block.appendChild(head);
-    const grid = el('div', 'round-grid');
-    entry.items.forEach((item) => {
-      const linked = !!(s.match && s.match.round === entry.round && s.match.playerIds.includes(item.playerId));
-      const card = el('div', 'word-card' + (linked ? ' linked' : ''));
-      card.style.setProperty('--pc', item.color);
-      card.appendChild(el('div', 'who', item.name));
-      card.appendChild(el('div', 'the-word', item.word));
-      card.appendChild(el('div', 'the-note', item.note ? `“${item.note}”` : '（没有留下思路）'));
-      if (linked) card.appendChild(el('span', 'link-stamp', '思维链接'));
-      grid.appendChild(card);
-    });
-    block.appendChild(grid);
-    box.appendChild(block);
+  // 总结页自带全部回合回顾，不再重复渲染下方历史
+  if (s.state === 'finished') {
+    box.classList.add('hidden');
+    return;
+  }
+  box.classList.remove('hidden');
+  const latest = s.entries.length ? s.entries[s.entries.length - 1].round : -1;
+  s.entries.slice().reverse().forEach((entry) => {
+    box.appendChild(buildRoundBlock(s, entry, entry.round === latest));
   });
 }
 
