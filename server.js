@@ -17,6 +17,14 @@ const PLAYER_COLORS = ['#8b6ba8', '#cf7d8f', '#709c86', '#c6995d', '#6f92b7', '#
 /** @type {Map<string, any>} */
 const rooms = new Map();
 
+// 浏览量统计：在 Render 配置 CF_ANALYTICS_TOKEN 后自动启用 Cloudflare Web Analytics
+app.get('/analytics.js', (req, res) => {
+  const token = clean(process.env.CF_ANALYTICS_TOKEN || '', 80);
+  res.type('application/javascript').set('Cache-Control', 'no-cache');
+  if (!token) return res.send('/* 未配置 CF_ANALYTICS_TOKEN，统计未启用 */');
+  res.send('(function(){var s=document.createElement("script");s.defer=true;s.src="https://static.cloudflareinsights.com/beacon.min.js";s.setAttribute("data-cf-beacon",JSON.stringify({token:' + JSON.stringify(token) + ',spa:true}));document.head.appendChild(s);})();');
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/health', (req, res) => {
   res.json({ ok: true, rooms: rooms.size, uptime: Math.floor(process.uptime()) });
